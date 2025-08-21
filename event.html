@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eventify - Professional Event Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --secondary: #10b981;
+            --dark: #1f2937;
+            --light: #f3f4f6;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { 
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        .animate-slide-up {
+            animation: slideUp 0.6s ease-out forwards;
+        }
+
+        /* Calendar styling */
+        .calendar-day {
+            transition: all 0.2s;
+        }
+
+        .calendar-day:hover {
+            transform: scale(1.05);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .calendar-day.selected {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* Gradient background */
+        .gradient-bg {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        /* Event card hover effect */
+        .event-card {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .event-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        /* Dashboard sidebar */
+        .sidebar {
+            transition: all 0.3s;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: -100%;
+                z-index: 50;
+                height: 100vh;
+                width: 70%;
+            }
+            .sidebar.active {
+                left: 0;
+            }
+            .overlay.active {
+                display: block;
+                opacity: 1;
+            }
+        }
+
+        /* Overlay */
+        .overlay {
+            transition: opacity 0.3s;
+            display: none;
+            opacity: 0;
+        }
+
+        /* Seats */
+        .seat {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .seat:hover {
+            transform: scale(1.1);
+        }
+
+        .seat.selected {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .seat.booked {
+            background-color: var(--dark);
+            color: white;
+            cursor: not-allowed;
+        }
+
+        /* Loading spinner */
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Notification badge */
+        .notification-badge {
+            font-size: 0.6rem;
+            top: -8px;
+            right: -8px;
+        }
+
+        /* Confetti canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Confetti canvas -->
+    <canvas id="confetti-canvas" style="display: none;"></canvas>
+
+    <!-- Navigation Bar -->
+    <header class="gradient-bg text-white shadow-lg sticky top-0 z-40">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <button id="mobile-menu-button" class="md:hidden text-white focus:outline-none">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+                <a href="#" class="text-2xl font-bold flex items-center">
+                    <i class="fas fa-calendar-alt mr-2"></i>
+                    <span>Eventify</span>
+                </a>
+            </div>
+            <nav class="hidden md:flex space-x-8">
+                <a href="#home" class="hover:text-gray-200 transition">Home</a>
+                <a href="#events" class="hover:text-gray-200 transition">Events</a>
+                <a href="#services" class="hover:text-gray-200 transition">Services</a>
+                <a href="#about" class="hover:text-gray-200 transition">About</a>
+                <a href="#contact" class="hover:text-gray-200 transition">Contact</a>
+            </nav>
+            <div class="flex items-center space-x-4">
+                <div class="relative">
+                    <button id="notification-button" class="text-white hover:text-gray-200 transition relative">
+                        <i class="far fa-bell text-xl"></i>
+                        <span class="notification-badge absolute bg-red-500 text-white rounded-full px-1.5 py-0.5">3</span>
+                    </button>
+                </div>
+                <button id="login-button" class="bg-white text-indigo-600 px-4 py-2 rounded-full font-medium hover:bg-gray-100 transition">
+                    Login
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Menu Sidebar -->
+    <div id="mobile-sidebar" class="sidebar bg-white shadow-lg md:hidden">
+        <div class="p-4">
+            <div class="flex justify-between items-center mb-6">
+                <a href="#" class="text-xl font-bold text-indigo-600 flex items-center">
+                    <i class="fas fa-calendar-alt mr-2"></i>
+                    <span>Eventify</span>
+                </a>
+                <button id="close-mobile-menu" class="text-gray-500 hover:text-gray-700 focus:outline-none">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <nav class="flex flex-col space-y-4">
+                <a href="#home" class="py-2 px-3 hover:bg-indigo-50 rounded transition">Home</a>
+                <a href="#events" class="py-2 px-3 hover:bg-indigo-50 rounded transition">Events</a>
+                <a href="#services" class="py-2 px-3 hover:bg-indigo-50 rounded transition">Services</a>
+                <a href="#about" class="py-2 px-3 hover:bg-indigo-50 rounded transition">About</a>
+                <a href="#contact" class="py-2 px-3 hover:bg-indigo-50 rounded transition">Contact</a>
+                <button class="bg-indigo-600 text-white px-4 py-2 rounded-full font-medium hover:bg-indigo-700 transition mt-4">
+                    Login
+                </button>
+            </nav>
+        </div>
+    </div>
+    <div id="overlay" class="overlay fixed inset-0 bg-black bg-opacity-50 z-30"></div>
+
+    <!-- Hero Section -->
+    <section id="home" class="gradient-bg text-white py-20">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row items-center">
+                <div class="md:w-1/2 mb-10 md:mb-0 animate-slide-up">
+                    <h1 class="text-4xl md:text-5xl font-bold mb-4">Your Events,<br>Effortlessly Managed</h1>
+                    <p class="text-xl mb-8 text-indigo-100">From corporate conferences to dream weddings, we handle every detail so you don't have to.</p>
+                    <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
+                        <button id="explore-events" class="bg-white text-indigo-600 px-6 py-3 rounded-full font-bold hover:bg-gray-100 transition shadow-lg">
+                            Explore Events
+                        </button>
+                        <button class="bg-transparent border-2 border-white text-white px-6 py-3 rounded-full font-bold hover:bg-white hover:text-indigo-600 transition shadow-lg">
+                            Learn More
+                        </button>
+                    </div>
+                </div>
+                <div class="md:w-1/2 animate-fade-in">
+                    <img src="https://placehold.co/600x400" alt="Happy group of people celebrating at a conference event" class="rounded-lg shadow-2xl">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="bg-white py-12 shadow-sm">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+                <div class="py-6">
+                    <div class="text-4xl font-bold text-indigo-600 mb-2" id="events-count">0</div>
+                    <div class="text-gray-600">Events</div>
+                </div>
+                <div class="py-6">
+                    <div class="text-4xl font-bold text-indigo-600 mb-2" id="clients-count">0</div>
+                    <div class="text-gray-600">Happy Clients</div>
+                </div>
+                <div class="py-6">
+                    <div class="text-4xl font-bold text-indigo-600 mb-2" id="attendees-count">0</div>
+                    <div class="text-gray-600">Attendees</div>
+                </div>
+                <div class="py-6">
+                    <div class="text-4xl font-bold text-indigo-600 mb-2" id="years-count">0</div>
+                    <div class="text-gray-600">Years Experience</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Upcoming Events Section -->
+    <section id="events" class="py-16 bg-gray-50">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Upcoming Events</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">Discover exciting events happening near you or create your own</p>
+            </div>
+
+            <div class="flex justify-center mb-8">
+                <div class="inline-flex rounded-full shadow">
+                    <button id="all-tab" class="px-6 py-2 rounded-full font-medium bg-indigo-600 text-white">
+                        All Events
+                    </button>
+                    <button id="business-tab" class="px-6 py-2 rounded-full font-medium text-indigo-600 hover:bg-indigo-50">
+                        Business
+                    </button>
+                    <button id="social-tab" class="px-6 py-2 rounded-full font-medium text-indigo-600 hover:bg-indigo-50">
+                        Social
+                    </button>
+                    <button id="conference-tab" class="px-6 py-2 rounded-full font-medium text-indigo-600 hover:bg-indigo-50">
+                        Conferences
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="events-container">
+                <!-- Events will be loaded here dynamically -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Event Creation Feature -->
+    <section class="py-16 bg-indigo-50">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row items-center">
+                <div class="md:w-1/2 mb-10 md:mb-0">
+                    <img src="https://placehold.co/600x400" alt="Professional event planner organizing table decorations at a venue" class="rounded-lg shadow-xl">
+                </div>
+                <div class="md:w-1/2 md:pl-12">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Create Your Perfect Event</h2>
+                    <p class="text-lg text-gray-600 mb-8">Our intuitive event creation tool makes planning effortless. Customize every detail, invite guests, and track RSVPs all in one place.</p>
+                    
+                    <div class="flex space-x-4">
+                        <button id="show-event-modal" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-indigo-700 transition shadow">
+                            Create Event
+                        </button>
+                        <button class="bg-gray-200 text-gray-800 px-6 py-3 rounded-lg font-bold hover:bg-gray-300 transition shadow">
+                            Learn More
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Services Section -->
+    <section id="services" class="py-16 bg-white">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Our Comprehensive Services</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">We provide end-to-end event management solutions tailored to your needs</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-calendar-check text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Event Planning</h3>
+                    <p class="text-gray-600">From concept to execution, we handle all aspects of your event planning with precision and creativity.</p>
+                </div>
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-users-cog text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Venue Management</h3>
+                    <p class="text-gray-600">Access our network of premium venues and let us handle all logistics and technical requirements.</p>
+                </div>
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-microphone text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Speaker Coordination</h3>
+                    <p class="text-gray-600">We'll secure the perfect speakers and manage all arrangements, travel, and scheduling.</p>
+                </div>
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-ticket-alt text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Ticketing & Registration</h3>
+                    <p class="text-gray-600">Our seamless ticketing platform integrates with your event for effortless attendee management.</p>
+                </div>
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-camera-retro text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Media Production</h3>
+                    <p class="text-gray-600">Professional photography, videography, and live streaming services to capture your event.</p>
+                </div>
+                <div class="bg-gray-50 p-8 rounded-xl hover:shadow-lg transition">
+                    <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
+                        <i class="fas fa-chart-line text-indigo-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-3">Analytics & Reporting</h3>
+                    <p class="text-gray-600">Comprehensive post-event analytics to measure success and improve future events.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section class="py-16 gradient-bg text-white">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold mb-4">What Our Clients Say</h2>
+                <p class="text-xl text-indigo-100 max-w-2xl mx-auto">Hear from hundreds of satisfied customers who trusted us with their events</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white bg-opacity-10 p-8 rounded-xl backdrop-blur-sm">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 rounded-full overflow-hidden mr-4">
+                            <img src="https://placehold.co/100" alt="Portrait of Sarah Johnson, Marketing Director at TechCorp">
+                        </div>
+                        <div>
+                            <h4 class="font-bold">Sarah Johnson</h4>
+                            <p class="text-indigo-200 text-sm">Marketing Director, TechCorp</p>
+                        </div>
+                    </div>
+                    <div class="text-indigo-50">
+                        "Eventify transformed our annual conference. Their attention to detail and seamless execution allowed us to focus on engaging with attendees rather than logistics."
+                    </div>
+                    <div class="flex mt-3">
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                    </div>
+                </div>
+                <div class="bg-white bg-opacity-10 p-8 rounded-xl backdrop-blur-sm">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 rounded-full overflow-hidden mr-4">
+                            <img src="https://placehold.co/100" alt="Portrait of Michael Chen, CEO of StartupHub">
+                        </div>
+                        <div>
+                            <h4 class="font-bold">Michael Chen</h4>
+                            <p class="text-indigo-200 text-sm">CEO, StartupHub</p>
+                        </div>
+                    </div>
+                    <div class="text-indigo-50">
+                        "The team exceeded all expectations for our product launch. Their venue selection was perfect, and their tech support ensured smooth livestream quality throughout."
+                    </div>
+                    <div class="flex mt-3">
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                    </div>
+                </div>
+                <div class="bg-white bg-opacity-10 p-8 rounded-xl backdrop-blur-sm">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 rounded-full overflow-hidden mr-4">
+                            <img src="https://placehold.co/100" alt="Portrait of Emma Williams, Bride at DreamWedding">
+                        </div>
+                        <div>
+                            <h4 class="font-bold">Emma Williams</h4>
+                            <p class="text-indigo-200 text-sm">Bride, DreamWedding</p>
+                        </div>
+                    </div>
+                    <div class="text-indigo-50">
+                        "Our wedding was absolutely perfect thanks to Eventify. They handled everything from vendor coordination to day-of logistics effortlessly."
+                    </div>
+                    <div class="flex mt-3">
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                        <i class="fas fa-star text-yellow-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="py-16 bg-white">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row">
+                <div class="md:w-1/2 pr-8 mb-10 md:mb-0">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Our Story</h2>
+                    <p class="text-lg text-gray-600 mb-6">
+                        Founded in 2015, Eventify began with a simple mission: to make event planning effortless for businesses and individuals. 
+                        What started as a small team of passionate event planners has grown into a leading event management platform serving clients worldwide.
+                    </p>
+                    <p class="text-lg text-gray-600 mb-6">
+                        Today, we combine human expertise with innovative technology to deliver unforgettable events that exceed expectations.
+                    </p>
+                    <div class="bg-indigo-50 p-6 rounded-lg">
+                        <h3 class="font-bold text-indigo-600 mb-3">Our Values</h3>
+                        <ul class="space-y-2">
+                            <li class="flex items-start">
+                                <i class="fas fa-check-circle text-indigo-500 mr-2 mt-1"></i>
+                                <span class="text-gray-700">Client-first approach</span>
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check-circle text-indigo-500 mr-2 mt-1"></i>
+                                <span class="text-gray-700">Innovation through technology</span>
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check-circle text-indigo-500 mr-2 mt-1"></i>
+                                <span class="text-gray-700">Attention to detail</span>
+                            </li>
+                            <li class="flex items-start">
+                                <i class="fas fa-check-circle text-indigo-500 mr-2 mt-1"></i>
+                                <span class="text-gray-700">Sustainable event practices</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="md:w-1/2">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="rounded-xl overflow-hidden shadow-lg animate-slide-up" style="animation-delay: 0.1s;">
+                            <img src="https://placehold.co/600x400" alt="Eventify team collaborating in modern office space">
+                        </div>
+                        <div class="rounded-xl overflow-hidden shadow-lg mt-8 animate-slide-up" style="animation-delay: 0.2s;">
+                            <img src="https://placehold.co/600x400" alt="Eventify organizers setting up a conference stage">
+                        </div>
+                        <div class="rounded-xl overflow-hidden shadow-lg animate-slide-up" style="animation-delay: 0.3s;">
+                            <img src="https://placehold.co/600x400" alt="Eventify team celebrating successful event completion">
+                        </div>
+                        <div class="rounded-xl overflow-hidden shadow-lg mt-8 animate-slide-up" style="animation-delay: 0.4s;">
+                            <img src="https://placehold.co/600x400" alt="Client appreciation event with Eventify team">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Team Section -->
+    <section class="py-16 bg-gray-50">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Meet Our Team</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">The brilliant minds behind your successful events</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition text-center">
+                    <div class="w-32 h-32 rounded-full overflow-hidden mx-auto mb-4">
+                        <img src="https://placehold.co/150" alt="Portrait of David Rodriguez, Founder & CEO of Eventify">
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">David Rodriguez</h3>
+                    <p class="text-indigo-600 mb-3">Founder & CEO</p>
+                    <p class="text-gray-600 text-sm">20+ years in event management with Fortune 500 companies</p>
+                    <div class="flex justify-center space-x-3 mt-4">
+                        <a href="#" class="text-indigo-600 hover:text-indigo-800">
+                            <i class="fab fa-linkedin"></i>
+                        </a>
+                        <a href="#" class="text-indigo-600 hover:text-indigo-800">
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition text-center">
+                    <div class="w-32 h-32 rounded-full overflow-hidden mx-auto mb-4">
+                        <img src="https://placehold.co/150" alt="Portrait of Priya Patel, Director of Operations">
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">Priya Patel</h3>
+                    <p class="text-indigo-600 mb-3">Director of Operations</p>
+                    <p class="text-gray-600 text-sm">Specializes in large-scale conference logistics</p>
+                    <div class="flex justify-center space-x-3 mt-4">
+                        <a href="#" class="text-indigo-600 hover:text-indigo-800">
+                            <i class="fab fa-linkedin"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition text-center">
+                    <div class="w-32 h-32 rounded-full overflow-hidden mx-auto mb-4">
+                        <img src="https://placehold.co/150" alt="Portrait of James Kim, Head of Technology">
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">James Kim</h3>
+                    <p class="text-indigo-600 mb-3">Head of Technology</p>
+                    <p class="text-gray-600 text-sm">Former tech lead at major event platform</p>
+                    <div class="flex justify-center space-x-3 mt-4">
+                        <a href="#" class="text-indigo-600 hover:text-indigo-800">
+                            <i class="fab fa-github"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition text-center">
+                    <div class="w-32 h-32 rounded-full overflow-hidden mx-auto mb-4">
+                        <img src="https://placehold.co/150" alt="Portrait of Sofia Morales, Creative Director">
+                    </div>
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">Sofia Morales</h3>
+                    <p class="text-indigo-600 mb-3">Creative Director</p>
+                    <p class="text-gray-600 text-sm">Expert in branding and event aesthetics</p>
+                    <div class="flex justify-center space-x-3 mt-4">
+                        <a href="#" class="text-indigo-600 hover:text-indigo-800">
+                            <i class="fab fa-behance"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="py-16 bg-indigo-600 text-white">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row">
+                <div class="md:w-1/2 mb-10 md:mb-0">
+                    <h2 class="text-3xl font-bold mb-6">Get In Touch</h2>
+                    <p class="text-lg mb-8 text-indigo-100">
+                        Ready to start planning your next event? Contact us today for a free consultation.
+                    </p>
+                    <div class="space-y-4">
+                        <div class="flex items-start">
+                            <i class="fas fa-map-marker-alt text-indigo-300 mt-1 mr-4"></i>
+                            <div>
+                                <h4 class="font-bold mb-1">Our Headquarters</h4>
+                                <p class="text-indigo-100">123 Event Street, Suite 100<br>San Francisco, CA 94107</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <i class="fas fa-phone-alt text-indigo-300 mt-1 mr-4"></i>
+                            <div>
+                                <h4 class="font-bold mb-1">Phone</h4>
+                                <p class="text-indigo-100">(555) 123-4567</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start">
+                            <i class="fas fa-envelope text-indigo-300 mt-1 mr-4"></i>
+                            <div>
+                                <h4 class="font-bold mb-1">Email</h4>
+                                <p class="text-indigo-100">hello@eventify.com</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <h4 class="font-bold mb-4">Follow Us</h4>
+                        <div class="flex space-x-4">
+                            <a href="#" class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center hover:bg-indigo-400 transition">
+                                <i class="fab fa-facebook-f"></i>
+                            </a>
+                            <a href="#" class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center hover:bg-indigo-400 transition">
+                                <i class="fab fa-twitter"></i>
+                            </a>
+                            <a href="#" class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center hover:bg-indigo-400 transition">
+                                <i class="fab fa-instagram"></i>
+                            </a>
+                            <a href="#" class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center hover:bg-indigo-400 transition">
+                                <i class="fab fa-linkedin-in"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="md:w-1/2 md:pl-12">
+                    <div class="bg-white p-8 rounded-lg shadow-lg text-gray-800">
+                        <h3 class="text-2xl font-bold mb-6">Send Us a Message</h3>
+                        <form id="contact-form">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label for="name" class="block text-gray-700 mb-2">Name</label>
+                                    <input type="text" id="name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="email" class="block text-gray-700 mb-2">Email</label>
+                                    <input type="email" id="email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label for="subject" class="block text-gray-700 mb-2">Subject</label>
+                                <input type="text" id="subject" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                            <div class="mb-6">
+                                <label for="message" class="block text-gray-700 mb-2">Message</label>
+                                <textarea id="message" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                            </div>
+                            <button type="submit" class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-bold hover:bg-indigo-700 transition">
+                                Send Message
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Newsletter Section -->
+    <section class="py-16 bg-gray-900 text-white">
+        <div class="container mx-auto px-4 text-center">
+            <h2 class="text-3xl font-bold mb-4">Stay Updated</h2>
+            <p class="text-lg text-gray-300 mb-8 max-w-2xl mx-auto">Subscribe to our newsletter for event tips, industry trends, and special offers</p>
+            
+            <form class="max-w-lg mx-auto flex">
+                <input type="email" placeholder="Your email address" class="flex-grow px-4 py-3 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-800">
+                <button type="submit" class="bg-indigo-600 px-6 py-3 rounded-r-lg font-bold hover:bg-indigo-700 transition">
+                    Subscribe
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-gray-300 py-12">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <h3 class="text-white text-lg font-bold mb-4">Eventify</h3>
+                    <p class="mb-4">Making event planning effortless for businesses and individuals worldwide.</p>
+                    <div class="flex space-x—4">
+                        <a href="#" class="text-indigo-400 hover:text-white">
+                            <i class="fab fa-facebook-f"></i>
+                        </a>
+                        <a href="#" class="text-indigo-400 hover:text-white">
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                        <a href="#" class="text-indigo-400 hover:text-white">
+                            <i class="fab fa-instagram"></i>
+                        </a>
+                        <a href="#" class="text-indigo-400 hover:text-white">
+                            <i class="fab fa-linkedin-in"></i>
+                        </a>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-white text-lg font-bold mb-4">Quick Links</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="hover:text-white transition">Home</a></li>
+                        <li><a href="#" class="hover:text-white transition">Services</a></li>
+                        <li><a href="#" class="hover:text-white transition">Events</a></li>
+                        <li><a href="#" class="hover:text-white transition">About Us</a></li>
+                        <li><a href="#" class="hover:text-white transition">Contact</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white text-lg font-bold mb-4">Services</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="hover:text-white transition">Event Planning</a></li>
+                        <li><a href="#" class="hover:text-white transition">Venue Management</a></li>
+                        <li><a href="#" class="hover:text-white transition">Ticketing</a></li>
+                        <li><a href="#" class="hover:text-white transition">Speaker Coordination</a></li>
+                        <li><a href="#" class="hover:text-white transition">Media Production</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white text-lg font-bold mb-4">Legal</h4>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
+                        <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
+                        <li><a href="#" class="hover:text-white transition">Cookie Policy</a></li>
+                        <li><a href="#" class="hover:text-white transition">GDPR Compliance</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center text-sm">
+                <p>&copy; 2023 Eventify. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modals -->
+    <!-- Notification Modal -->
+    <div id="notification-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6 relative z-10">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800">Notifications</h3>
+                <button id="close-notification-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="divide-y divide-gray-200 max-h-96 overflow-y-auto">
+                <div class="py-4">
+                    <div class="flex items-start">
+                        <div class="bg-indigo-100 rounded-full p-2 mr-3">
+                            <i class="fas fa-calendar-check text-indigo-600"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium">Your event "Tech Conference 2023" was approved</p>
+                            <p class="text-sm text-gray-500">2 hours ago</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="py-4">
+                    <div class="flex items-start">
+                        <div class="bg-green-100 rounded-full p-2 mr-3">
+                            <i class="fas fa-user-plus text-green-600"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium">15 new attendees registered for "Marketing Workshop"</p>
+                            <p class="text-sm text-gray-500">Yesterday</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="py-4">
+                    <div class="flex items-start">
+                        <div class="bg-yellow-100 rounded-full p-2 mr-3">
+                            <i class="fas fa-exclamation-triangle text-yellow-600"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium">Venue availability changed for "Annual Gala"</p>
+                            <p class="text-sm text-gray-500">2 days ago</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button class="mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition">
+                Mark All as Read
+            </button>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6 relative z-10">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Login to Eventify</h3>
+                <button id="close-login-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="login-email" class="block text-gray-700 mb-2">Email</label>
+                    <input type="email" id="login-email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div class="mb-6">
+                    <label for="login-password" class="block text-gray-700 mb-2">Password</label>
+                    <input type="password" id="login-password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="remember-me" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
+                        <label for="remember-me" class="ml-2 block text-sm text-gray-700">Remember me</label>
+                    </div>
+                    <a href="#" class="text-sm text-indigo-600 hover:text-indigo-800">Forgot password?</a>
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-bold hover:bg-indigo-700 transition mb-4">
+                    Login
+                </button>
+                <div class="text-center text-sm">
+                    <span class="text-gray-600">Don't have an account?</span>
+                    <a href="#" class="text-indigo-600 hover:text-indigo-800 ml-1">Sign up</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Event Creation Modal -->
+    <div id="event-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl mx-4 p-6 relative z-10 max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Create New Event</h3>
+                <button id="close-event-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="event-form">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label for="event-name" class="block text-gray-700 mb-2">Event Name</label>
+                        <input type="text" id="event-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="event-type" class="block text-gray-700 mb-2">Event Type</label>
+                        <select id="event-type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Select Type</option>
+                            <option value="conference">Conference</option>
+                            <option value="workshop">Workshop</option>
+                            <option value="meeting">Meeting</option>
+                            <option value="social">Social</option>
+                            <option value="wedding">Wedding</option>
+                            <option value="concert">Concert</option>
+                            <option value="exhibition">Exhibition</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label for="event-start" class="block text-gray-700 mb-2">Start Date & Time</label>
+                        <input type="datetime-local" id="event-start" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="event-end" class="block text-gray-700 mb-2">End Date & Time</label>
+                        <input type="datetime-local" id="event-end" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label for="event-description" class="block text-gray-700 mb-2">Description</label>
+                    <textarea id="event-description" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <label for="event-location" class="block text-gray-700 mb-2">Location</label>
+                        <input type="text" id="event-location" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="event-capacity" class="block text-gray-700 mb-2">Max Capacity</label>
+                        <input type="number" id="event-capacity" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label for="event-image" class="block text-gray-700 mb-2">Event Image</label>
+                    <div class="flex items-center">
+                        <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden mr-4">
+                            <img id="event-image-preview" src="https://placehold.co/100" alt="Event image placeholder" class="w-full h-full object-cover">
+                        </div>
+                        <div>
+                            <input type="file" id="event-image" class="hidden" accept="image/*">
+                            <button id="upload-image-btn" type="button" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition">
+                                Upload Image
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-gray-700 mb-2">Ticket Options</label>
+                    <div id="ticket-types-container">
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
+                            <div>
+                                <label for="ticket-name" class="block text-sm text-gray-600 mb-1">Name</label>
+                                <input type="text" name="ticket-name[]" class="w-full px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                            <div>
+                                <label for="ticket-price" class="block text-sm text-gray-600 mb-1">Price ($)</label>
+                                <input type="number" name="ticket-price[]" min="0" step="0.01" class="w-full px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                            <div>
+                                <label for="ticket-qty" class="block text-sm text-gray-600 mb-1">Quantity</label>
+                                <input type="number" name="ticket-qty[]" min="1" class="w-full px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                            <div>
+                                <label for="ticket-description" class="block text-sm text-gray-600 mb-1">Description</label>
+                                <input type="text" name="ticket-description[]" class="w-full px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                            <div class="flex items-end">
+                                <button type="button" class="remove-ticket-type text-red-500 hover:text-red-700 p-1">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" id="add-ticket-type" class="text-indigo-600 hover:text-indigo-800 text-sm mt-2">
+                        <i class="fas fa-plus mr-1"></i> Add Another Ticket Type
+                    </button>
+                </div>
+
+                <div class="flex justify-end space-x-4 mt-8">
+                    <button type="button" id="cancel-event" class="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300 transition">
+                        Cancel
+                    </button>
+                    <button type="submit" id="save-event" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        Save Event
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Event Detail Modal -->
+    <div id="event-detail-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl mx-4 p-6 relative z-10 max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h3 id="detail-event-name" class="text-2xl font-bold text-gray-800">Event Name</h3>
+                    <p id="detail-event-date" class="text-gray-600">Date & Time</p>
+                    <p id="detail-event-location" class="text-gray-600">Location</p>
+                </div>
+                <div>
+                    <button id="close-event-detail-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-8 mb-8">
+                <div class="md:w-1/2">
+                    <div class="mb-6">
+                        <div class="w-full h-64 bg-gray-100 rounded-lg overflow-hidden mb-4">
+                            <img id="detail-event-image" src="https://placehold.co/600x400" alt="Event image large preview" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex justify-center space-x-2">
+                            <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden cursor-pointer">
+                                <img src="https://placehold.co/100" alt="Event image thumbnail 1" class="w-full h-full object-cover">
+                            </div>
+                            <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden cursor-pointer">
+                                <img src="https://placehold.co/100" alt="Event image thumbnail 2" class="w-full h-full object-cover">
+                            </div>
+                            <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden cursor-pointer">
+                                <img src="https://placehold.co/100" alt="Event image thumbnail 3" class="w-full h-full object-cover">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-6">
+                        <h4 class="text-lg font-bold text-gray-800 mb-2">About This Event</h4>
+                        <p id="detail-event-description" class="text-gray-600">Description will appear here.</p>
+                    </div>
+
+                    <div class="mb-6">
+                        <h4 class="text-lg font-bold text-gray-800 mb-2">Organizer</h4>
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 rounded-full overflow-hidden mr-4">
+                                <img src="https://placehold.co/100" alt="Event organizer profile picture" class="w-full h-full object-cover">
+                            </div>
+                            <div>
+                                <p class="font-medium">Eventify Team</p>
+                                <p class="text-sm text-gray-600">www.eventify.com</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="md:w-1/2">
+                    <div class="bg-gray-50 p-6 rounded-lg mb-6">
+                        <h4 class="text-lg font-bold text-gray-800 mb-4">Ticket Options</h4>
+                        <div id="tickets-list" class="space-y-4 mb-4">
+                            <!-- Tickets will be loaded here -->
+                        </div>
+                        <button id="book-tickets" class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-bold hover:bg-indigo-700 transition">
+                            Book Tickets
+                        </button>
+                    </div>
+
+                    <div class="bg-gray-50 p-6 rounded-lg">
+                        <h4 class="text-lg font-bold text-gray-800 mb-4">Event Details</h4>
+                        <div class="space-y-4">
+                            <div class="flex">
+                                <div class="w-8 text-indigo-600">
+                                    <i class="fas fa-calendar-alt"></i>
+                                </div>
+                                <div>
+                                    <p class="font-medium">Date & Time</p>
+                                    <p id="detail-event-full-date" class="text-gray-600">Friday, October 15, 2021<br>9:00 AM to 5:00 PM</p>
+                                </div>
+                            </div>
+                            <div class="flex">
+                                <div class="w-8 text-indigo-600">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                </div>
+                                <div>
+                                    <p class="font-medium">Location</p>
+                                    <p id="detail-event-address" class="text-gray-600">Venue name, Street address, City</p>
+                                </div>
+                            </div>
+                            <div class="flex">
+                                <div class="w-8 text-indigo-600">
+                                    <i class="fas fa-users"></i>
+                                </div>
+                                <div>
+                                    <p class="font-medium">Capacity</p>
+                                    <p id="detail-event-capacity" class="text-gray-600">150 attendees</p>
+                                </div>
+                            </div>
+                            <div class="flex">
+                                <div class="w-8 text-indigo-600">
+                                    <i class="fas fa-tag"></i>
+                                </div>
+                                <div>
+                                    <p class="font-medium">Category</p>
+                                    <p id="detail-event-category" class="text-gray-600">Conference</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <h4 class="text-lg font-bold text-gray-800 mb-4">Select Seats</h4>
+                <div class="bg-gray-100 p-4 rounded-lg mb-4">
+                    <div class="flex justify-between mb-2">
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-indigo-600 rounded mr-2"></div>
+                            <span class="text-sm">Selected</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-gray-700 rounded mr-2"></div>
+                            <span class="text-sm">Booked</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 bg-gray-300 rounded mr-2"></div>
+                            <span class="text-sm">Available</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="seat-map" class="relative overflow-auto">
+                    <!-- Seat selection UI will be added here via JavaScript -->
+                    <div class="text-center py-12 text-gray-500" id="seat-map-loader">
+                        Loading seat map...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Confirmation Modal -->
+    <div id="booking-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6 relative z-10">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Booking Summary</h3>
+                <button id="close-booking-modal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="mb-6">
+                <h4 id="booking-event-name" class="text-lg font-bold text-gray-800 mb-2">Event Name</h4>
+                <p id="booking-event-date" class="text-gray-600">Date: Loading...</p>
+                <p id="booking-event-location" class="text-gray-600">Location: Loading...</p>
+            </div>
+
+            <div class="border-t border-b border-gray-200 py-4 mb-6">
+                <div class="flex justify-between mb-2">
+                    <span class="text-gray-600">Tickets</span>
+                    <span class="text-gray-800 font-medium">Price</span>
+                </div>
+                <div id="booking-tickets-list">
+                    <!-- Tickets will be listed here -->
+                </div>
+                <div class="flex justify-between mt-4 pt-4 border-t border-gray-200">
+                    <span class="text-gray-800 font-bold">Total</span>
+                    <span id="booking-total" class="text-indigo-600 font-bold">$0.00</span>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label for="promo-code" class="block text-gray-700 mb-2">Promo Code</label>
+                <div class="flex">
+                    <input type="text" id="promo-code" class="flex-grow px-4 py-2 border border-gray-300 rounded-l-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <button id="apply-promo" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-r-lg hover:bg-gray-300 transition">
+                        Apply
+                    </button>
+                </div>
+                <p id="promo-message" class="text-sm mt-1 hidden"></p>
+            </div>
+
+            <button id="confirm-booking" class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-bold hover:bg-indigo-700 transition mb-4">
+                Confirm Booking
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const mobileMenuButton = document.getElementById('mobile-menu-button');
+        const closeMobileMenu = document.getElementById('close-mobile-menu');
+        const mobileSidebar = document.getElementById('mobile-sidebar');
+        const overlay = document.getElementById('overlay');
+
+        // Modal Elements
+        const loginButton = document.getElementById('login-button');
+        const notificationButton = document.getElementById('notification-button');
+        const showEventModalButton = document.getElementById('show-event-modal');
+        const exploreEventsButton = document.getElementById('explore-events');
+
+        const loginModal = document.getElementById('login-modal');
+        const closeLoginModal = document.getElementById('close-login-modal');
+        const notificationModal = document.getElementById('notification-modal');
+        const closeNotificationModal = document.getElementById('close-notification-modal');
+        const eventModal = document.getElementById('event-modal');
+        const closeEventModal = document.getElementById('close-event-modal');
+        const cancelEventButton = document.getElementById('cancel-event');
+        const eventDetailModal = document.getElementById('event-detail-modal');
+        const closeEventDetailModal = document.getElementById('close-event-detail-modal');
+        const bookingModal = document.getElementById('booking-modal');
+        const closeBookingModal = document.getElementById('close-booking-modal');
+
+        // Form Elements
+        const loginForm = document.getElementById('login-form');
+        const contactForm = document.getElementById('contact-form');
+        const eventForm = document.getElementById('event-form');
+        const confirmBookingButton = document.getElementById('confirm-booking');
+
+        // Loading overlay
+        const loadingOverlay = document.getElementById('loading-overlay');
+
+        // Mobile Menu Toggle
+        mobileMenuButton.addEventListener('click', () => {
+            mobileSidebar.classList.add('active');
+            overlay.classList.add('active');
+        });
+
+        closeMobileMenu.addEventListener('click', () => {
+            mobileSidebar.classList.remove('active');
+            overlay.classList.remove('active');
+        });
+
+        overlay.addEventListener('click', () => {
+            mobileSidebar.classList.remove('active');
+            overlay.classList.remove('active');
+            notificationModal.classList.add('hidden');
+            loginModal.classList.add('hidden');
+            eventModal.classList.add('hidden');
+            eventDetailModal.classList.add('hidden');
+            bookingModal.classList.add('hidden');
+        });
+
+        // Modal Toggles
+        loginButton.addEventListener('click', () => {
+            loginModal.classList.remove('hidden');
+        });
+
+        closeLoginModal.addEventListener('click', () => {
+            loginModal.classList.add('hidden');
+        });
+
+        notificationButton.addEventListener('click', () => {
+            notificationModal.classList.remove('hidden');
+        });
+
+        closeNotificationModal.addEventListener('click', () => {
+            notificationModal.classList.add('hidden');
+        });
+
+        showEventModalButton.addEventListener('click', () => {
+            eventModal.classList.remove('hidden');
+        });
+
+        exploreEventsButton.addEventListener('click', () => {
+            document.querySelector('#events').scrollIntoView({ behavior: 'smooth' });
+        });
+
+        closeEventModal.addEventListener('click', () => {
+            eventModal.classList.add('hidden');
+        });
+
+        cancelEventButton.addEventListener('click', () => {
+            eventModal.classList.add('hidden');
+        });
+
+        closeEventDetailModal.addEventListener('click', () => {
+            eventDetailModal.classList.add('hidden');
+        });
+
+        closeBookingModal.addEventListener('click', () => {
+            bookingModal.classList.add('hidden');
+        });
+
+        // Counter Animation
+        function animateCounters() {
+            const eventsCounter = document.getElementById('events-count');
+            const clientsCounter = document.getElementById('clients-count');
+            const attendeesCounter = document.getElementById('attendees-count');
+            const yearsCounter = document.getElementById('years-count');
+
+            const animateCounter = (element, target, duration = 2000) => {
+                const start = 0;
+                const increment = target / (duration / 16);
+                let current = start;
+                const timer = setInterval(() => {
+                    current += increment;
+                    if (current >= target) {
+                        clearInterval(timer);
+                        current = target;
+                    }
+                    element.textContent = Math.floor(current);
+                }, 16);
+            };
+
+            animateCounter(eventsCounter, 245);
+            animateCounter(clientsCounter, 120);
+            animateCounter(attendeesCounter, 8450);
+            animateCounter(yearsCounter, 8);
+        }
+
+        // Load Events from API
+        async function loadEvents(filter = 'all') {
+            const container = document.getElementById('events-container');
+            container.innerHTML = '<div class="col-span-full text-center py-12"><div class="loading-spinner mx-auto"></div></div>';
+
+            // Simulating API call with timeout
+            setTimeout(() => {
+                const events = [
+                    {
+                        id: 1,
+                        title: "Tech Conference 2023",
+                        date: "2023-10-15",
+                        type: "conference",
+                        location: "San Francisco",
+                        description: "Annual tech conference showcasing the latest in software development and cloud computing.",
+                        image: "https://placehold.co/600x400",
+                        price: "$199"
+                    },
+                    {
+                        id: 2,
+                        title: "Marketing Workshop",
+                        date: "2023-11-05",
+                        type: "workshop",
+                        location: "New York",
+                        description: "Intensive workshop on digital marketing strategies for small businesses.",
+                        image: "https://placehold.co/600x400",
+                        price: "$99"
+                    },
+                    {
+                        id: 3,
+                        title: "Wedding Expo",
+                        date: "2023-09-20",
+                        type: "social",
+                        location: "Chicago",
+                        description: "Explore everything you need for your dream wedding in one place.",
+                        image: "https://placehold.co/600x400",
+                        price: "Free"
+                    },
+                    {
+                        id: 4,
+                        title: "Leadership Summit",
+                        date: "2023-10-30",
+                        type: "conference",
+                        location: "Austin",
+                        description: "Learn from top executives how to lead teams effectively in challenging times.",
+                        image: "https://placehold.co/600x400",
+                        price: "$299"
+                    },
+                    {
+                        id: 5,
+                        title: "Music Festival",
+                        date: "2023-09-15",
+                        type: "social",
+                        location: "Miami",
+                        description: "Three days of amazing music from top artists around the world.",
+                        image: "https://placehold.co/600x400",
+                        price: "$149"
+                    },
+                    {
+                        id: 6,
+                        title: "Product Launch",
+                        date: "2023-11-12",
+                        type: "meeting",
+                        location: "Seattle",
+                        description: "Exclusive preview of our new product line with live demos.",
+                        image: "https://placehold.co/600x400",
+                        price: "Invite Only"
+                    }
+                ];
+
+                // Filter events based on type
+                let filteredEvents = events;
+                if (filter !== 'all') {
+                    filteredEvents = events.filter(event => event.type === filter);
+                }
+
+                container.innerHTML = '';
+                filteredEvents.forEach(event => {
+                    const eventCard = document.createElement('div');
+                    eventCard.className = 'event-card bg-white rounded-xl overflow-hidden shadow-md hover:shadow-lg transition';
+                    eventCard.innerHTML = `
+                        <div class="h-48 overflow-hidden">
+                            <img src="${event.image}" alt="${event.title} event image" class="w-full h-full object-cover">
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="text-xl font-bold text-gray-800">${event.title}</h3>
+                                <span class="bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full">${event.price}</span>
+                            </div>
+                            <p class="text-gray-600 mb-4">${event.description.substring(0, 100)}...</p>
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="text-sm text-gray-500"><i class="far fa-calendar-alt mr-1"></i> ${new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+                                    <p class="text-sm text-gray-500"><i class="fas fa-map-marker-alt mr-1"></i> ${event.location}</p>
+                                </div>
+                                <button class="view-event-btn bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 transition" data-id="${event.id}">
+                                    View Details
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(eventCard);
+                });
+
+                // Add event listeners to view buttons
+                document.querySelectorAll('.view-event-btn').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const eventId = this.getAttribute('data-id');
+                        viewEventDetails(eventId);
+                    });
+                });
+            }, 1000);
+        }
+
+        // Event Detail View
+        async function viewEventDetails(eventId) {
+            loadingOverlay.classList.remove('hidden');
+            
+            // Simulate API call delay
+            setTimeout(() => {
+                const event = {
+                    id: eventId,
+                    title: "Tech Conference 2023",
+                    date: "2023-10-15T09:00:00",
+                    endDate: "2023-10-15T17:00:00",
+                    type: "conference",
+                    location: "San Francisco Conference Center",
+                    description: "Annual tech conference showcasing the latest in software development and cloud computing. Join us for a day full of insightful sessions from industry leaders, hands-on workshops, and networking opportunities with professionals from around the world. This year's theme focuses on emerging technologies and sustainable computing practices.",
+                    image: "https://placehold.co/600x400",
+                    capacity: 150,
+                    organizer: {
+                        name: "TechCorp",
+                        image: "https://placehold.co/100"
+                    },
+                    tickets: [
+                        {
+                            id: 1,
+                            name: "General Admission",
+                            price: 199,
+                            description: "Access to all main conference sessions",
+                            available: 45
+                        },
+                        {
+                            id: 2,
+                            name: "VIP Pass",
+                            price: 349,
+                            description: "Includes lunch with speakers and premium seating",
+                            available: 12
+                        },
+                        {
+                            id: 3,
+                            name: "Workshop Add-on",
+                            price: 99,
+                            description: "Afternoon hands-on workshop (must purchase GA)",
+                            available: 30
+                        }
+                    ]
+                };
+
+                // Populate modal with event details
+               
